@@ -7,7 +7,6 @@ langchain
 langchain-core
 langchain-google-genai
 Pillow
-PyPDF2
 youtube-transcript-api
 SpeechRecognition
 gTTS
