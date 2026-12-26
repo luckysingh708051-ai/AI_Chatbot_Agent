@@ -4,13 +4,15 @@ from groq import Groq
 
 load_dotenv()
 
-client = Groq(
-    api_key=os.getenv("GROQ_API_KEY")
-)
-
 def get_response(question, pdf_text=""):
 
     try:
+
+        api_key = os.getenv("GROQ_API_KEY")
+        if not api_key:
+            return "❌ GROQ_API_KEY is not set. Add it in your Render service → Environment tab (or local .env file)."
+
+        client = Groq(api_key=api_key)
 
         # -----------------------------
         # If NO PDF is uploaded
