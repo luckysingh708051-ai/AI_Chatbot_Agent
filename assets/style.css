@@ -28,12 +28,27 @@ footer {
     margin-top:10px;
     margin-bottom:10px;
     border:1px solid #334155;
-    transition:.3s;
+    width:100%;
+    max-width:100%;
+    box-sizing:border-box;
+    overflow-wrap:anywhere;
+    word-break:break-word;
+    transition:border-color .2s ease, box-shadow .2s ease;
 }
 
 [data-testid="stChatMessage"]:hover{
-    transform:translateY(-2px);
+    border-color:#3B82F6;
     box-shadow:0 0 12px rgba(37,99,235,.35);
+}
+
+[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"]{
+    min-width:0;
+    max-width:100%;
+}
+
+[data-testid="stChatMessage"] pre{
+    max-width:100%;
+    overflow-x:auto;
 }
 
 /* Buttons */

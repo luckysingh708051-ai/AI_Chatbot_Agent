@@ -141,11 +141,12 @@ with st.sidebar:
     )
 # ---------------- Display Chat ---------------- #
 
-# ---------------- Welcome Screen ---------------- #
+# ---------------- Welcome Screen & Chat Container ---------------- #
+
+welcome_placeholder = st.empty()
 
 if len(st.session_state.messages) == 0:
-
-    st.markdown("""
+    welcome_placeholder.markdown("""
     <div style='text-align:center;padding:70px;'>
 
     <h2>👋 Welcome to AI Chatbot Agent</h2>
@@ -156,87 +157,101 @@ if len(st.session_state.messages) == 0:
 
     </div>
     """, unsafe_allow_html=True)
+else:
+    welcome_placeholder.empty()
 
-# ---------------- Display Chat ---------------- #
+chat_container = st.container()
 
-for msg in st.session_state.messages:
+with chat_container:
+    for msg in st.session_state.messages:
+        avatar = "👤" if msg["role"] == "user" else "🤖"
+        with st.chat_message(msg["role"], avatar=avatar):
+            st.markdown(msg["content"])
+            audio_path = msg.get("audio")
+            if audio_path and os.path.exists(audio_path):
+                st.audio(audio_path, format="audio/mp3")
+        st.empty()
 
-    avatar = "👤" if msg["role"] == "user" else "🤖"
-
-    with st.chat_message(msg["role"], avatar=avatar):
-        st.markdown(msg["content"])
 # ---------------- Chat Input ---------------- #
 
 typed_prompt = st.chat_input("Ask anything...")
 
-prompt = typed_prompt
-
-if voice_prompt:
-    prompt = voice_prompt
+prompt = voice_prompt if voice_prompt else typed_prompt
 
 if prompt:
+    # Avoid duplicating the same user message if a rerun replays it
+    if not (
+        st.session_state.messages
+        and st.session_state.messages[-1]["role"] == "user"
+        and st.session_state.messages[-1]["content"] == prompt
+    ):
+        welcome_placeholder.empty()
 
-    st.session_state.messages.append(
-        {
-            "role": "user",
-            "content": prompt
-        }
-    )
+        st.session_state.messages.append(
+            {
+                "role": "user",
+                "content": prompt
+            }
+        )
 
-    with st.chat_message("user", avatar="👤"):
-        st.markdown(prompt)
+        with chat_container:
+            with st.chat_message("user", avatar="👤"):
+                st.markdown(prompt)
 
-    with st.chat_message("assistant", avatar="🤖"):
+            with st.chat_message("assistant", avatar="🤖"):
+                with st.spinner("🤖 AI is thinking..."):
 
-        with st.spinner("🤖 AI is thinking..."):
+                    # Image
+                    if st.session_state.image_path:
 
-            # Image
-            if st.session_state.image_path:
-
-                answer = analyze_image(
-                    st.session_state.image_path,
-                    prompt
-                )
-
-            # PDF
-            elif st.session_state.pdf_text.strip():
-
-                answer = get_response(
-                    prompt,
-                    st.session_state.pdf_text
-                )
-
-            # YouTube / Normal Chat
-            else:
-
-                if prompt and ("youtube.com" in prompt or "youtu.be" in prompt):
-                    transcript = get_transcript(prompt)
-
-                    if transcript and not transcript.startswith("Error"):
-
-                        answer = get_response(
-                            f"Summarize this YouTube transcript:\n\n{transcript}"
+                        answer = analyze_image(
+                            st.session_state.image_path,
+                            prompt
                         )
 
+                    # PDF
+                    elif st.session_state.pdf_text.strip():
+
+                        answer = get_response(
+                            prompt,
+                            st.session_state.pdf_text
+                        )
+
+                    # YouTube / Normal Chat
                     else:
 
-                        answer = transcript
+                        if "youtube.com" in prompt or "youtu.be" in prompt:
+                            transcript = get_transcript(prompt)
 
-                else:
+                            if transcript and not transcript.startswith("Error"):
 
-                    answer = get_response(prompt)
+                                answer = get_response(
+                                    f"Summarize this YouTube transcript:\n\n{transcript}"
+                                )
 
-        st.markdown(answer)
+                            else:
 
-        try:
-            audio_file = text_to_speech(answer)
-            st.audio(audio_file, format="audio/mp3")
-        except Exception as e:
-            st.warning(f"Voice Output Error: {e}")
+                                answer = transcript or "❌ Could not fetch YouTube transcript."
 
-    st.session_state.messages.append(
-        {
-            "role": "assistant",
-            "content": answer
-        }
-    )
+                        else:
+
+                            answer = get_response(prompt)
+
+                # Save reply BEFORE slow TTS so it is never lost on rerun
+                st.session_state.messages.append(
+                    {
+                        "role": "assistant",
+                        "content": answer
+                    }
+                )
+
+                st.markdown(answer)
+
+                if not answer.startswith("❌"):
+                    try:
+                        audio_file = text_to_speech(answer[:500])
+                        st.session_state.messages[-1]["audio"] = audio_file
+                    except Exception as e:
+                        st.warning(f"Voice Output Error: {e}")
+
+        st.rerun()
